@@ -1,4 +1,5 @@
 import { IndexGuardSlide } from '../components/IndexGuardSlide';
+import { IndexMasterySlide } from '../components/IndexMasterySlide';
 import { IndexStudySlide } from '../components/IndexStudySlide';
 import {
   EMPTY_STATE,
@@ -6,7 +7,9 @@ import {
   REQUIRED_CARDS,
   SpeechVoice,
   StudyState,
+  uniqueAppend,
   uniqueAppendMany,
+  withoutNumber,
   WordItem
 } from '../models/StudyModels';
 import { isCycleExpired } from '../services/GuardCycleTime';
@@ -311,6 +314,14 @@ struct Index {
   private openRandomMaskStudy(): void {
     PageRuntime.pushRandomMask(this);
   }
+  private async recordMasteryAnswer(word: WordItem, mastered: boolean): Promise<void> {
+    await this.saveState(patchStudyState(this.state, {
+      knownIds: mastered ? uniqueAppend(this.state.knownIds, word.id) : withoutNumber(this.state.knownIds, word.id),
+      unknownIds: mastered ? withoutNumber(this.state.unknownIds, word.id) : uniqueAppend(this.state.unknownIds, word.id),
+      seenWordIds: uniqueAppend(this.state.seenWordIds, word.id)
+    }));
+  }
+
 
   private async changeEntertainmentPeriod(delta: number): Promise<void> {
     const nextValue = this.state.entertainmentPeriodMinutes + delta;
@@ -375,6 +386,16 @@ struct Index {
           }
         })
 
+        IndexMasterySlide({
+          state: this.state,
+          onSubmitMasteryAnswer: (word: WordItem, mastered: boolean): void => {
+            this.recordMasteryAnswer(word, mastered);
+          },
+          onSpeakWord: (word: string): void => {
+            this.speakWord(word);
+          }
+        })
+
         IndexGuardSlide({
           state: this.state,
           guardStatus: this.guardStatus,
@@ -418,7 +439,7 @@ struct Index {
       .duration(240)
       .onChange((index: number) => {
         this.activePage = index;
-        if (index === 1) {
+        if (index === 2) {
           this.loadSpeechVoices(false);
         }
       })
@@ -434,7 +455,7 @@ struct Index {
   @Builder
   PageDots() {
     Row({ space: 8 }) {
-      ForEach([0, 1], (index: number) => {
+      ForEach([0, 1, 2], (index: number) => {
         Text('')
           .width(this.activePage === index ? 18 : 7)
           .height(7)

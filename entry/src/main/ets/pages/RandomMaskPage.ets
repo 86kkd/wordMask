@@ -1,4 +1,5 @@
 import { EMPTY_STATE, StudyState, WORDS, WordItem, uniqueAppend } from '../models/StudyModels';
+import { AnswerMatcher } from '../services/AnswerMatcher';
 import { PageRuntime } from '../services/PageRuntime';
 import { ScreenGuardController } from '../services/ScreenGuardController';
 import { StudyStore } from '../services/StudyStore';
@@ -127,41 +128,7 @@ struct RandomMaskPage {
   }
 
   private isCorrect(content: string): boolean {
-    if (this.maskEnglish) {
-      return RandomMaskPage.normalizeEnglish(content) === RandomMaskPage.normalizeEnglish(this.word.word);
-    }
-    return RandomMaskPage.meaningMatches(content, this.word.meaning);
-  }
-
-  private static normalizeEnglish(value: string): string {
-    return value.toLowerCase().replace(/[\s\-_'".]/g, '');
-  }
-
-  private static normalizeMeaning(value: string): string {
-    return value.toLowerCase().replace(/[\s,，、;；.。:：!！?？（）()《》"'“”‘’]/g, '');
-  }
-
-  private static meaningMatches(answer: string, meaning: string): boolean {
-    const normalizedAnswer = RandomMaskPage.normalizeMeaning(answer);
-    const normalizedMeaning = RandomMaskPage.normalizeMeaning(meaning);
-    if (normalizedAnswer.length === 0) {
-      return false;
-    }
-    if (normalizedAnswer === normalizedMeaning) {
-      return true;
-    }
-    if (normalizedAnswer.length >= 2 && normalizedMeaning.indexOf(normalizedAnswer) >= 0) {
-      return true;
-    }
-
-    const parts = meaning.split(/[、，,;；]/);
-    for (let index = 0; index < parts.length; index++) {
-      const part = RandomMaskPage.normalizeMeaning(parts[index]);
-      if (part.length > 0 && normalizedAnswer.indexOf(part) >= 0) {
-        return true;
-      }
-    }
-    return false;
+    return AnswerMatcher.matches(content, this.word, this.maskEnglish);
   }
 
   private backHome(): void {
