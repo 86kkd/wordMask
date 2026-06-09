@@ -63,6 +63,64 @@ Highest-value test targets:
 Until a formal test runner is added, every non-trivial code change must at least
 run the verified hvigor build command from the README.
 
+## Guard Backtest Standard
+
+Screen-time guard changes must be verified against real device behavior, not
+only ArkTS compilation or UI layout. The user-visible requirement is:
+
+```text
+Selected entertainment apps share one entertainment quota.
+After the quota is exhausted, HarmonyOS blocks those apps at the system layer.
+After the user completes the required word task, the next quota cycle is opened.
+```
+
+Current guard implementation expectations:
+
+- Guarded apps are selected through ScreenTimeGuard AppPicker and persisted as `guardedAppTokens`.
+- System restriction code belongs in `ScreenGuardController`.
+- Shared entertainment quota uses one `guardService.GuardStrategy` containing all selected `appTokens`.
+- The grouped quota strategy must use `TimeStrategyType.INCLUSIVE_DURATION_TYPE` with `totalDuration` in minutes.
+- Do not create one strategy per entertainment app when the desired behavior is shared quota.
+- Direct hard-lock behavior uses `guardService.setAppsRestriction(..., BLOCKLIST_TYPE)`.
+- Unlocking a new cycle must release direct restrictions, remove or replace stale WordMask strategies, then create/start the grouped usage strategy again.
+- Legacy strategies with old WordMask names must be removed so old clock-based policies cannot continue affecting the device.
+
+Minimum manual backtest for guard changes:
+
+1. Build and install the signed HAP on the connected HarmonyOS device.
+2. Confirm the device is unlocked, USB debugging is authorized, and ScreenTimeGuard permission is granted.
+3. Select at least two real entertainment apps through the app picker, for example Douyin and Bilibili.
+4. Turn on guard protection and set the entertainment period to a small value, preferably `1` minute for backtest.
+5. Complete the unlock word task from `RandomMaskPage`; verify the UI reports that the next entertainment quota is open.
+6. Open one selected entertainment app and keep it in foreground until part of the quota is consumed.
+7. Open a second selected entertainment app and confirm the quota is shared across both apps, not counted independently per app.
+8. After the shared quota is exhausted, tap each selected entertainment app from the launcher.
+9. Passing behavior is that the target app does not enter foreground and the foreground bundle becomes the system control surface, typically `com.huawei.hmos.parentcontrol`.
+10. Complete the word task again and verify a selected entertainment app can enter foreground immediately after unlock.
+
+Minimum automated backtest behavior, when a command-line script is available:
+
+- Use `hdc shell aa start` or a dedicated debug route to force a locked state.
+- Tap a selected launcher icon with `uitest uiInput click`.
+- Poll `aa dump -l` until either the target package or the system parent-control package is foreground.
+- Assert locked state blocks the target package.
+- Trigger the app's unlock-complete path without manual word input.
+- Tap the same target package again and assert it can enter foreground immediately.
+- Force or simulate quota exhaustion.
+- Tap the target package again and assert the system blocks it.
+
+Expected pass markers should be equivalent to:
+
+```text
+PASS: target is blocked while locked
+PASS: target opens immediately after unlock
+PASS: target is blocked again after quota exhaustion
+```
+
+Backtest scripts must not rely on visual screenshots alone. They should inspect
+foreground bundle state through `hdc shell aa dump -l`. Screenshots or layout
+dumps are useful only as supporting evidence for UI regressions.
+
 ## Build Verification
 
 Verified local build command on this Windows machine:
