@@ -56,7 +56,7 @@ export const MIN_ENTERTAINMENT_PERIOD_MINUTES = 1;
 export const MAX_ENTERTAINMENT_PERIOD_MINUTES = 180;
 export const MIN_WORDS_PER_PERIOD = 1;
 export const MAX_WORDS_PER_PERIOD = 20;
-export const GUARD_STRATEGY_NAME = 'wordmask_entertainment_block';
+export const GUARD_STRATEGY_NAME = 'wordmask_entertainment_usage';
 
 export const ENTERTAINMENT_TARGETS: EntertainmentTarget[] = [
   {

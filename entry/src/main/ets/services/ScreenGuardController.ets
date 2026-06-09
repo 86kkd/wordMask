@@ -2,19 +2,12 @@ import common from '@ohos.app.ability.common';
 import { appPicker, guardService } from '@kit.ScreenTimeGuardKit';
 import { GUARD_STRATEGY_NAME } from '../models/StudyModels';
 import { GuardCycleScheduler } from './GuardCycleScheduler';
-import {
-  cycleDurationMs,
-  cycleDeadline,
-  effectiveCycleStartedAt,
-  remainingCycleMs,
-  remainingMinuteText,
-  safeScheduleDelayMs
-} from './GuardCycleTime';
 import { ServiceLogger } from './ServiceLogger';
 
+const LEGACY_GUARD_STRATEGY_NAME = 'wordmask_entertainment_block';
+const GUARD_REPEAT_EVERY_DAY: number[] = [1, 2, 3, 4, 5, 6, 7];
+
 export class ScreenGuardController {
-  private static lockTimer: number = -1;
-  private static runtimeRelockKey: string = '';
   private static ensuredUsagePeriodKey: string = '';
 
   static async hasAuth(): Promise<boolean> {
@@ -65,23 +58,14 @@ export class ScreenGuardController {
     }
 
     try {
-      const now = Date.now();
-      const startedAt = effectiveCycleStartedAt(cycleStartedAt, now);
-      const remainingMs = remainingCycleMs(periodMinutes, startedAt, now);
-      if (remainingMs <= 0) {
-        return await ScreenGuardController.lockNow(appTokens, context);
-      }
-
-      const strategyKey = ScreenGuardController.usagePeriodKey(appTokens, periodMinutes, startedAt);
+      GuardCycleScheduler.cancel();
+      const strategyKey = ScreenGuardController.usagePeriodKey(appTokens, periodMinutes, cycleStartedAt);
       if (ScreenGuardController.ensuredUsagePeriodKey !== strategyKey) {
-        await ScreenGuardController.releaseNow(appTokens);
-        await ScreenGuardController.startDeadlineStrategyQuietly(appTokens, periodMinutes, startedAt);
-        GuardCycleScheduler.schedule(periodMinutes, startedAt);
+        await ScreenGuardController.releaseDirectRestriction(appTokens);
+        await ScreenGuardController.ensureGroupedUsageStrategy(appTokens, periodMinutes);
         ScreenGuardController.ensuredUsagePeriodKey = strategyKey;
       }
-      const remainingText = remainingMinuteText(remainingMs);
-      const runtimeStatus = await ScreenGuardController.startRuntimeRelock(context, appTokens, remainingMs, strategyKey);
-      return `娱乐周期进行中 · ${remainingText}后锁定 · 已保护 ${appTokens.length} 个 App${runtimeStatus}`;
+      return `娱乐额度进行中 · 累计 ${periodMinutes} 分钟后锁定 · 已保护 ${appTokens.length} 个 App`;
     } catch (error) {
       return `开启周期失败：${ScreenGuardController.errorText(error)}`;
     }
@@ -94,13 +78,12 @@ export class ScreenGuardController {
 
     try {
       ScreenGuardController.clearUsagePeriodCache();
-      await ScreenGuardController.releaseNow(appTokens);
-      await ScreenGuardController.startDeadlineStrategyQuietly(appTokens, periodMinutes, cycleStartedAt);
-      const remainingText = GuardCycleScheduler.schedule(periodMinutes, cycleStartedAt);
+      GuardCycleScheduler.cancel();
+      await ScreenGuardController.releaseDirectRestriction(appTokens);
+      await ScreenGuardController.resetGroupedUsageStrategy(appTokens, periodMinutes);
       const strategyKey = ScreenGuardController.usagePeriodKey(appTokens, periodMinutes, cycleStartedAt);
       ScreenGuardController.ensuredUsagePeriodKey = strategyKey;
-      const runtimeStatus = await ScreenGuardController.startRuntimeRelock(context, appTokens, cycleDurationMs(periodMinutes), strategyKey);
-      return `下一娱乐周期已开启 · ${remainingText}后再次锁定${runtimeStatus}`;
+      return `下一娱乐周期已开启 · ${periodMinutes} 分钟累计额度 · 已保护 ${appTokens.length} 个 App`;
     } catch (error) {
       return `开启下一周期失败：${ScreenGuardController.errorText(error)}`;
     }
@@ -108,7 +91,6 @@ export class ScreenGuardController {
 
   static async stopGuardStrategy(appTokens: string[] = [], context?: common.UIAbilityContext): Promise<string> {
     try {
-      await ScreenGuardController.cancelRuntimeRelock(context);
       ScreenGuardController.clearUsagePeriodCache();
       GuardCycleScheduler.cancel();
       if (appTokens.length > 0) {
@@ -128,7 +110,6 @@ export class ScreenGuardController {
     }
 
     try {
-      await ScreenGuardController.cancelRuntimeRelock(context);
       ScreenGuardController.clearUsagePeriodCache();
       GuardCycleScheduler.cancel();
       await ScreenGuardController.releaseNow(appTokens);
@@ -157,7 +138,6 @@ export class ScreenGuardController {
     }
 
     try {
-      await ScreenGuardController.cancelRuntimeRelock(context);
       ScreenGuardController.clearUsagePeriodCache();
       GuardCycleScheduler.cancel();
       try {
@@ -172,28 +152,6 @@ export class ScreenGuardController {
     } catch (error) {
       return `锁定失败：${ScreenGuardController.errorText(error)}`;
     }
-  }
-
-  private static async startRuntimeRelock(_context: common.UIAbilityContext | undefined, appTokens: string[], delayMs: number, strategyKey: string): Promise<string> {
-    if (ScreenGuardController.lockTimer >= 0 && ScreenGuardController.runtimeRelockKey === strategyKey) {
-      return '';
-    }
-
-    await ScreenGuardController.cancelRuntimeRelock();
-    const safeDelayMs = safeScheduleDelayMs(delayMs);
-    ScreenGuardController.lockTimer = setTimeout(() => {
-      ScreenGuardController.lockNow(appTokens);
-    }, safeDelayMs);
-    ScreenGuardController.runtimeRelockKey = strategyKey;
-    return '';
-  }
-
-  private static async cancelRuntimeRelock(_context?: common.UIAbilityContext): Promise<void> {
-    if (ScreenGuardController.lockTimer >= 0) {
-      clearTimeout(ScreenGuardController.lockTimer);
-      ScreenGuardController.lockTimer = -1;
-    }
-    ScreenGuardController.runtimeRelockKey = '';
   }
 
   static errorText(error: Object): string {
@@ -242,30 +200,58 @@ export class ScreenGuardController {
   }
 
   private static isWordMaskStrategyName(name: string): boolean {
-    return name === GUARD_STRATEGY_NAME || name.indexOf(`${GUARD_STRATEGY_NAME}_`) === 0;
+    return name === GUARD_STRATEGY_NAME ||
+      name.indexOf(`${GUARD_STRATEGY_NAME}_`) === 0 ||
+      name === LEGACY_GUARD_STRATEGY_NAME ||
+      name.indexOf(`${LEGACY_GUARD_STRATEGY_NAME}_`) === 0;
   }
 
-  private static async startDeadlineStrategyQuietly(appTokens: string[], periodMinutes: number, cycleStartedAt: number): Promise<void> {
+  private static async ensureGroupedUsageStrategy(appTokens: string[], periodMinutes: number): Promise<void> {
+    const existingStrategy = await ScreenGuardController.queryWordMaskStrategy();
+    if (existingStrategy !== undefined && ScreenGuardController.sameGroupedUsageStrategy(existingStrategy, appTokens, periodMinutes)) {
+      await ScreenGuardController.startStrategyQuietly(existingStrategy.name);
+      return;
+    }
+
+    await ScreenGuardController.resetGroupedUsageStrategy(appTokens, periodMinutes);
+  }
+
+  private static async resetGroupedUsageStrategy(appTokens: string[], periodMinutes: number): Promise<void> {
+    await ScreenGuardController.removeWordMaskStrategies();
+    const strategy = ScreenGuardController.groupedUsageStrategy(appTokens, periodMinutes);
     try {
-      const deadline = new Date(cycleDeadline(periodMinutes, cycleStartedAt));
-      const timeStrategy: guardService.TimeStrategy = {
-        type: guardService.TimeStrategyType.START_END_TIME_TYPE,
-        startTime: ScreenGuardController.formatTime(deadline),
-        endTime: '23:59',
-        repeat: [1, 2, 3, 4, 5, 6, 7]
-      };
-      const strategy: guardService.GuardStrategy = {
-        name: ScreenGuardController.strategyName(cycleStartedAt),
-        timeStrategy: timeStrategy,
-        appInfo: {
-          appTokens: appTokens
-        },
-        appRestrictionType: guardService.RestrictionType.BLOCKLIST_TYPE
-      };
       await guardService.addGuardStrategy(strategy);
-      await guardService.startGuardStrategy(strategy.name);
     } catch (error) {
-      ServiceLogger.warn('WordMaskGuard', 'start deadline guard strategy', error);
+      ServiceLogger.warn('WordMaskGuard', 'add grouped usage guard strategy', error);
+      throw new Error(ScreenGuardController.errorText(error));
+    }
+    await ScreenGuardController.startStrategyQuietly(strategy.name);
+  }
+
+  private static groupedUsageStrategy(appTokens: string[], periodMinutes: number): guardService.GuardStrategy {
+    return {
+      name: GUARD_STRATEGY_NAME,
+      timeStrategy: {
+        type: guardService.TimeStrategyType.INCLUSIVE_DURATION_TYPE,
+        totalDuration: periodMinutes,
+        repeat: GUARD_REPEAT_EVERY_DAY
+      },
+      appInfo: {
+        appTokens: appTokens
+      },
+      appRestrictionType: guardService.RestrictionType.BLOCKLIST_TYPE
+    };
+  }
+
+  private static async startStrategyQuietly(strategyName: string): Promise<void> {
+    try {
+      await guardService.startGuardStrategy(strategyName);
+    } catch (error) {
+      if (ScreenGuardController.isStrategyAlreadyExecuting(error)) {
+        return;
+      }
+      ServiceLogger.warn('WordMaskGuard', `start guard strategy ${strategyName}`, error);
+      throw new Error(ScreenGuardController.errorText(error));
     }
   }
 
@@ -277,17 +263,50 @@ export class ScreenGuardController {
     ScreenGuardController.ensuredUsagePeriodKey = '';
   }
 
-  private static strategyName(cycleStartedAt: number): string {
-    const startedAt = cycleStartedAt > 0 ? Math.floor(cycleStartedAt) : Date.now();
-    return `${GUARD_STRATEGY_NAME}_${startedAt}`;
+  private static isStrategyAlreadyExecuting(error: Object): boolean {
+    if (error && typeof error === 'object') {
+      const code = (error as Record<string, Object>)['code'];
+      return code === 1019000007;
+    }
+    return false;
   }
 
-  private static formatTime(date: Date): string {
-    const hours = date.getHours();
-    const minutes = date.getMinutes();
-    const hourText = hours < 10 ? `0${hours}` : `${hours}`;
-    const minuteText = minutes < 10 ? `0${minutes}` : `${minutes}`;
-    return `${hourText}:${minuteText}`;
+  private static async queryWordMaskStrategy(): Promise<guardService.GuardStrategy | undefined> {
+    let strategies: guardService.GuardStrategy[] = [];
+    try {
+      strategies = await guardService.queryGuardStrategies();
+    } catch (error) {
+      ServiceLogger.warn('WordMaskGuard', 'query guard strategies', error);
+      return undefined;
+    }
+
+    for (let index = 0; index < strategies.length; index++) {
+      if (ScreenGuardController.isWordMaskStrategyName(strategies[index].name)) {
+        return strategies[index];
+      }
+    }
+    return undefined;
+  }
+
+  private static sameGroupedUsageStrategy(strategy: guardService.GuardStrategy, appTokens: string[], periodMinutes: number): boolean {
+    return strategy.name === GUARD_STRATEGY_NAME &&
+      strategy.timeStrategy.type === guardService.TimeStrategyType.INCLUSIVE_DURATION_TYPE &&
+      strategy.timeStrategy.totalDuration === periodMinutes &&
+      ScreenGuardController.sameTokens(strategy.appInfo.appTokens, appTokens);
+  }
+
+  private static sameTokens(left: string[], right: string[]): boolean {
+    if (left.length !== right.length) {
+      return false;
+    }
+    const sortedLeft = left.slice().sort();
+    const sortedRight = right.slice().sort();
+    for (let index = 0; index < sortedLeft.length; index++) {
+      if (sortedLeft[index] !== sortedRight[index]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static async removeWordMaskStrategies(): Promise<void> {

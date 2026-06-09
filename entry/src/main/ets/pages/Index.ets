@@ -12,7 +12,6 @@ import {
   withoutNumber,
   WordItem
 } from '../models/StudyModels';
-import { isCycleExpired } from '../services/GuardCycleTime';
 import { PageRuntime } from '../services/PageRuntime';
 import { ScreenGuardController } from '../services/ScreenGuardController';
 import { SpeechService } from '../services/SpeechService';
@@ -201,20 +200,13 @@ struct Index {
     return `${this.state.guardEnabled}|${tokens}|${this.state.entertainmentPeriodMinutes}|${Math.floor(this.state.guardCycleStartedAt)}`;
   }
 
-  private isGuardCycleExpired(): boolean {
-    if (!this.state.guardEnabled || this.state.guardedAppTokens.length === 0 || this.state.guardCycleStartedAt <= 0) {
-      return false;
-    }
-    return isCycleExpired(this.state.entertainmentPeriodMinutes, this.state.guardCycleStartedAt);
-  }
-
   private async enforceGuardIfNeeded(forceSync: boolean = false): Promise<void> {
     if (!this.state.guardEnabled || this.state.guardedAppTokens.length === 0 || this.guardSyncBusy) {
       return;
     }
 
     const syncKey = this.guardSyncKeyValue();
-    if (!forceSync && syncKey === this.guardSyncKey && !this.isGuardCycleExpired()) {
+    if (!forceSync && syncKey === this.guardSyncKey) {
       return;
     }
 
@@ -314,6 +306,7 @@ struct Index {
   private openRandomMaskStudy(): void {
     PageRuntime.pushRandomMask(this);
   }
+
   private async recordMasteryAnswer(word: WordItem, mastered: boolean): Promise<void> {
     await this.saveState(patchStudyState(this.state, {
       knownIds: mastered ? uniqueAppend(this.state.knownIds, word.id) : withoutNumber(this.state.knownIds, word.id),
@@ -321,7 +314,6 @@ struct Index {
       seenWordIds: uniqueAppend(this.state.seenWordIds, word.id)
     }));
   }
-
 
   private async changeEntertainmentPeriod(delta: number): Promise<void> {
     const nextValue = this.state.entertainmentPeriodMinutes + delta;
