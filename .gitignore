@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+node_modules.cli-backup/
+oh_modules/
+
+# DevEco / build outputs
+.preview/
+.hvigor/
+.appanalyzer/
+.idea/
+build/
+entry/build/
+verify-out/
+verify-profile.json
+*.hap
+*.app
+*.har
+*.hsp
+*.log
+
+# Local machine configuration
+local.properties
+.npmrc
+build-profile.json5
+
+# API keys and local secrets
+.env
+.env.*
+!.env.example
+secrets/
+.secrets/
+*.secret
+*.key
+*.pem
+
+# Signing credentials and profiles
+signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.csr
+*.cer
+*.p7b
+
+# Local verification artifacts
+after_*.json
+current_layout.json
+layout_ai*.json
+wordmask_*.json
+wordmask_*.jpeg

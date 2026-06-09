@@ -1,0 +1,8 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/GuardSettingsPage",
+    "pages/WordDetailPage",
+    "pages/RandomMaskPage"
+  ]
+}

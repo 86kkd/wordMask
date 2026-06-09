@@ -1,0 +1,10 @@
+{
+  "modelVersion": "6.1.1",
+  "name": "wordmask",
+  "version": "1.0.0",
+  "description": "A disguised vocabulary learning app for HarmonyOS.",
+  "main": "",
+  "author": "linda",
+  "license": "MIT",
+  "dependencies": {}
+}

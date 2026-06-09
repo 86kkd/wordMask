@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "每日推荐"
+    },
+    {
+      "name": "module_desc",
+      "value": "Daily recommendation module"
+    },
+    {
+      "name": "entryability_desc",
+      "value": "Daily recommendation entry"
+    }
+  ]
+}

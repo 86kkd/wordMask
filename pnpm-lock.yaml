@@ -1,0 +1,80 @@
+lockfileVersion: 5.4
+
+specifiers:
+  '@ohos/hvigor': 6.24.2
+  '@ohos/hvigor-ohos-plugin': 6.24.2
+  postcss: 8.5.10
+
+dependencies:
+  '@ohos/hvigor': 6.24.2
+  '@ohos/hvigor-ohos-plugin': 6.24.2_mvb2mnotluqlkrbhbzo3mpz2uu
+  postcss: 8.5.10
+
+packages:
+
+  /@ohos/hvigor-ohos-plugin/6.24.2_mvb2mnotluqlkrbhbzo3mpz2uu:
+    resolution: {integrity: sha512-c0ruA5ilozoK9eYN4+NPUL5cstvX7pPNDkWFQi1m4+wJK90pvx5WG41uC+cBdiASmzhwKLb7HEOjcMdXKEYYtA==, tarball: '@ohos/hvigor-ohos-plugin/-/@ohos/hvigor-ohos-plugin-6.24.2.tgz'}
+    engines: {node: '>14.14.0'}
+    peerDependencies:
+      '@ohos/hvigor': 6.24.2
+      postcss: 8.5.10
+    dependencies:
+      '@ohos/hvigor': 6.24.2
+      postcss: 8.5.10
+    dev: false
+    bundledDependencies:
+      - '@ohos/hos-sdkmanager-common'
+      - '@ohos/sdkmanager-common'
+      - '@ohos/hvigor-arkts-compose'
+      - '@ohos/hvigor-common'
+      - '@ohos/hvigor-logger'
+      - ajv
+      - fs-extra
+      - minimatch
+      - tar
+      - semver
+      - '@baize/wdk'
+      - ws
+      - ini
+      - compressing
+
+  /@ohos/hvigor/6.24.2:
+    resolution: {integrity: sha512-x3XMjdvBTdtjdljpu4nsFUuu8pDzMcochnkRkMwDW1phpotHO0ObqQIqwiHDZXyS1Ss+vr0tBA3iGM7iBxQ2Bg==, tarball: '@ohos/hvigor/-/@ohos/hvigor-6.24.2.tgz'}
+    dev: false
+    bundledDependencies:
+      - '@ohos/hvigor-common'
+      - '@ohos/hvigor-logger'
+      - typescript
+      - log4js
+      - fs-extra
+      - commander
+      - socket.io
+      - socket.io-client
+      - semver
+      - '@baize/wdk'
+      - chokidar
+      - ws
+
+  /nanoid/3.3.12:
+    resolution: {integrity: sha512-ZB9RH/39qpq5Vu6Y+NmUaFhQR6pp+M2Xt76XBnEwDaGcVAqhlvxrl3B2bKS5D3NH3QR76v3aSrKaF/Kiy7lEtQ==}
+    engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
+    hasBin: true
+    dev: false
+
+  /picocolors/1.1.1:
+    resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
+    dev: false
+
+  /postcss/8.5.10:
+    resolution: {integrity: sha512-pMMHxBOZKFU6HgAZ4eyGnwXF/EvPGGqUr0MnZ5+99485wwW41kW91A4LOGxSHhgugZmSChL5AlElNdwlNgcnLQ==}
+    engines: {node: ^10 || ^12 || >=14}
+    dependencies:
+      nanoid: 3.3.12
+      picocolors: 1.1.1
+      source-map-js: 1.2.1
+    dev: false
+
+  /source-map-js/1.2.1:
+    resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
+    engines: {node: '>=0.10.0'}
+    dev: false

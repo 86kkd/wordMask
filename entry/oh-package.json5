@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Main entry module for WordMask.",
+  "main": "",
+  "author": "linda",
+  "license": "MIT",
+  "dependencies": {}
+}

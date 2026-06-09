@@ -1,0 +1,18 @@
+{
+  "name": "wordmask",
+  "version": "1.0.0",
+  "ohos": {
+    "org": "huawei",
+    "buildTool": "hvigor",
+    "directoryLevel": "project"
+  },
+  "description": "HarmonyOS vocabulary app with a generic entertainment-style launcher.",
+  "repository": {},
+  "license": "MIT",
+  "dependencies": {
+    "@ohos/hvigor": "6.24.2",
+    "@ohos/hvigor-ohos-plugin": "6.24.2",
+    "postcss": "8.5.10"
+  },
+  "devDependencies": {}
+}
