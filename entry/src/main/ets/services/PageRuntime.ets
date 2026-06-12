@@ -6,6 +6,10 @@ interface WordDetailParams {
   wordId: number;
 }
 
+interface StudyPickerParams {
+  fromIndex: boolean;
+}
+
 interface PageComponent {
   getUIContext(): UIContext;
 }
@@ -35,6 +39,33 @@ export class PageRuntime {
       });
     } catch (error) {
       ServiceLogger.warn('WordMaskPage', 'open word detail page', error);
+    }
+  }
+
+  static pushStudyPicker(component: PageComponent): void {
+    try {
+      component.getUIContext().getRouter().pushUrl({
+        url: 'pages/StudyPickerPage',
+        params: {
+          fromIndex: true
+        } as StudyPickerParams
+      }).catch((error: Object) => {
+        ServiceLogger.warn('WordMaskPage', 'open study picker page', error);
+      });
+    } catch (error) {
+      ServiceLogger.warn('WordMaskPage', 'open study picker page', error);
+    }
+  }
+
+  static replaceIndex(component: PageComponent): void {
+    try {
+      component.getUIContext().getRouter().replaceUrl({
+        url: 'pages/Index'
+      }).catch((error: Object) => {
+        ServiceLogger.warn('WordMaskPage', 'replace index page', error);
+      });
+    } catch (error) {
+      ServiceLogger.warn('WordMaskPage', 'replace index page', error);
     }
   }
 

@@ -4,11 +4,9 @@ import { IndexStudySlide } from '../components/IndexStudySlide';
 import {
   EMPTY_STATE,
   EntertainmentTarget,
-  REQUIRED_CARDS,
   SpeechVoice,
   StudyState,
   uniqueAppend,
-  uniqueAppendMany,
   withoutNumber,
   WordItem
 } from '../models/StudyModels';
@@ -16,7 +14,6 @@ import { PageRuntime } from '../services/PageRuntime';
 import { isCycleExpired } from '../services/GuardCycleTime';
 import { ScreenGuardController } from '../services/ScreenGuardController';
 import { SpeechService } from '../services/SpeechService';
-import { normalizeStudyPageIndex, wordIdsOnPage } from '../services/StudyPager';
 import { StudyStore } from '../services/StudyStore';
 import { clampNumber, patchStudyState } from '../services/StudyStatePatcher';
 
@@ -155,16 +152,6 @@ struct Index {
     return !(voice.online === 1 && voice.status.length > 0 && voice.status !== 'INSTALLED');
   }
 
-  private async changeStudyPage(nextIndex: number): Promise<void> {
-    const normalizedIndex = normalizeStudyPageIndex(nextIndex);
-    const changed = normalizedIndex !== normalizeStudyPageIndex(this.state.currentIndex);
-    await this.saveState(patchStudyState(this.state, {
-      currentIndex: normalizedIndex,
-      seenWordIds: uniqueAppendMany(this.state.seenWordIds, wordIdsOnPage(normalizedIndex)),
-      dailyCount: changed && this.state.dailyCount < REQUIRED_CARDS ? this.state.dailyCount + 1 : this.state.dailyCount
-    }));
-  }
-
   private isTargetLocked(target: EntertainmentTarget): boolean {
     return this.state.lockedTargetIds.indexOf(target.id) >= 0;
   }
@@ -291,6 +278,10 @@ struct Index {
     PageRuntime.pushWordDetail(this, word.id);
   }
 
+  private openStudyPicker(): void {
+    PageRuntime.pushStudyPicker(this);
+  }
+
   private openRandomMaskStudy(): void {
     PageRuntime.pushRandomMask(this);
   }
@@ -357,8 +348,8 @@ struct Index {
       Swiper() {
         IndexStudySlide({
           currentIndex: this.state.currentIndex,
-          onChangeStudyPage: (nextIndex: number): void => {
-            this.changeStudyPage(nextIndex);
+          onOpenStudyPicker: (): void => {
+            this.openStudyPicker();
           },
           onOpenWordDetail: (word: WordItem): void => {
             this.openWordDetail(word);

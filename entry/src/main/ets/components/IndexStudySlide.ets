@@ -1,48 +1,99 @@
 import { WordItem } from '../models/StudyModels';
-import { normalizeStudyPageIndex, studyPageCount, studyRowIndexes, wordAt } from '../services/StudyPager';
+import { studyRowIndexes, wordAt } from '../services/StudyPager';
 
 @Component
 export struct IndexStudySlide {
+  @Watch('resetStudyWordIndex')
   @Prop currentIndex: number = 0;
   @State private hideEnglish: boolean = false;
   @State private hideMeaning: boolean = false;
-  @State private studyWindowSlot: number = 1;
-  @State private choosingToday: boolean = true;
-  @State private selectedPageIndex: number = 0;
+  @State private studyWordIndex: number = 0;
 
-  onChangeStudyPage: (nextIndex: number) => void = (_nextIndex: number): void => {};
+  onOpenStudyPicker: () => void = (): void => {};
   onOpenWordDetail: (word: WordItem) => void = (_word: WordItem): void => {};
   onSpeakWord: (word: string) => void = (_word: string): void => {};
 
-  aboutToAppear(): void {
-    this.selectedPageIndex = normalizeStudyPageIndex(this.currentIndex);
+  private resetStudyWordIndex(): void {
+    this.studyWordIndex = 0;
   }
 
   private hiddenText(): string {
     return '••••';
   }
 
-  private selectedPageLabel(): string {
-    return `${this.selectedPageIndex + 1}/${studyPageCount()}`;
+  private todayWords(): WordItem[] {
+    const rows = studyRowIndexes(this.currentIndex);
+    const words: WordItem[] = [];
+    for (let index = 0; index < rows.length; index++) {
+      words.push(wordAt(this.currentIndex, rows[index]));
+    }
+    return words;
   }
 
-  private changeSelectedPage(delta: number): void {
-    this.selectedPageIndex = normalizeStudyPageIndex(this.selectedPageIndex + delta);
+  private boundedStudyWordIndex(count: number): number {
+    if (count <= 0) {
+      return 0;
+    }
+    if (this.studyWordIndex < 0) {
+      return 0;
+    }
+    if (this.studyWordIndex >= count) {
+      return count - 1;
+    }
+    return this.studyWordIndex;
   }
 
-  private startTodayStudy(): void {
-    this.onChangeStudyPage(this.selectedPageIndex);
-    this.studyWindowSlot = 1;
-    this.choosingToday = false;
+  private progressText(): string {
+    const count = this.todayWords().length;
+    if (count <= 0) {
+      return '0/0';
+    }
+    return `${this.boundedStudyWordIndex(count) + 1}/${count}`;
   }
 
   build() {
     Column() {
-      if (this.choosingToday) {
-        this.TodayPicker()
-      } else {
-        this.StudySwiper()
+      Row() {
+        Text('学习')
+          .fontSize(14)
+          .fontColor('#6E6A60')
+
+        Blank()
+
+        Text(this.progressText())
+          .fontSize(14)
+          .fontColor('#171717')
+          .margin({ right: 12 })
+
+        Button('选词')
+          .width(72)
+          .height(34)
+          .fontSize(13)
+          .fontColor('#171717')
+          .backgroundColor('#ECE7DE')
+          .borderRadius(8)
+          .onClick(() => {
+            this.onOpenStudyPicker();
+          })
       }
+      .width('100%')
+      .margin({ bottom: 10 })
+
+      Swiper() {
+        ForEach(this.todayWords(), (word: WordItem) => {
+          this.WordList(word.id)
+        }, (word: WordItem) => `${this.currentIndex}_${word.id}`)
+      }
+      .index(this.boundedStudyWordIndex(this.todayWords().length))
+      .indicator(false)
+      .loop(false)
+      .vertical(true)
+      .duration(160)
+      .onChange((index: number) => {
+        this.studyWordIndex = index;
+      })
+      .width('100%')
+      .layoutWeight(1)
     }
     .width('100%')
     .height('100%')
@@ -50,146 +101,62 @@ export struct IndexStudySlide {
   }
 
   @Builder
-  TodayPicker() {
+  WordList(activeWordId: number) {
     Column() {
-      Row() {
-        Text('今日')
-          .fontSize(14)
-          .fontColor('#6E6A60')
-
-        Blank()
-
-        Text(this.selectedPageLabel())
-          .fontSize(14)
-          .fontColor('#171717')
-      }
-      .width('100%')
-
-      Column() {
-        this.WordList(this.selectedPageIndex)
-      }
-      .layoutWeight(1)
-      .width('100%')
-
-      Row({ space: 10 }) {
-        Button('<')
-          .layoutWeight(1)
-          .height(48)
-          .fontSize(18)
-          .fontColor('#171717')
-          .backgroundColor('#ECE7DE')
-          .borderRadius(8)
-          .onClick(() => {
-            this.changeSelectedPage(-1);
-          })
-
-        Button('开始')
-          .layoutWeight(2)
-          .height(48)
-          .fontSize(15)
-          .fontColor('#FFFFFF')
-          .backgroundColor('#171717')
-          .borderRadius(8)
-          .onClick(() => {
-            this.startTodayStudy();
-          })
-
-        Button('>')
-          .layoutWeight(1)
-          .height(48)
-          .fontSize(18)
-          .fontColor('#171717')
-          .backgroundColor('#ECE7DE')
-          .borderRadius(8)
-          .onClick(() => {
-            this.changeSelectedPage(1);
-          })
-      }
-      .width('100%')
-    }
-    .width('100%')
-    .height('100%')
-  }
-
-  @Builder
-  StudySwiper() {
-    Column() {
-      Swiper() {
-        ForEach([-1, 0, 1], (offset: number) => {
-          this.WordList(normalizeStudyPageIndex(this.currentIndex + offset))
-        }, (offset: number) => `${this.currentIndex}_${offset}`)
-      }
-      .index(this.studyWindowSlot)
-      .indicator(false)
-      .loop(false)
-      .vertical(true)
-      .duration(160)
-      .onChange((index: number) => {
-        const delta = index - 1;
-        if (delta !== 0) {
-          this.onChangeStudyPage(this.currentIndex + delta);
-          this.studyWindowSlot = 1;
-        }
-      })
-      .width('100%')
-      .layoutWeight(1)
-    }
-    .width('100%')
-    .height('100%')
-  }
-
-  @Builder
-  WordList(pageIndex: number) {
-    Column() {
-      ForEach(studyRowIndexes(pageIndex), (offset: number) => {
-        Row() {
-          Text(this.hideEnglish ? this.hiddenText() : wordAt(pageIndex, offset).word)
-            .layoutWeight(1)
-            .height(64)
-            .fontSize(18)
-            .fontWeight(FontWeight.Regular)
-            .fontColor('#3A362F')
-            .textAlign(TextAlign.Center)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .onClick(() => {
-              this.onOpenWordDetail(wordAt(pageIndex, offset));
-            })
-            .gesture(LongPressGesture().onAction(() => {
-              this.hideEnglish = !this.hideEnglish;
-            }))
-
-          Text(wordAt(pageIndex, offset).phonetic)
-            .layoutWeight(1)
-            .height(64)
-            .fontSize(14)
-            .fontWeight(FontWeight.Regular)
-            .fontColor('#6E6A60')
-            .textAlign(TextAlign.Center)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .onClick(() => {
-              this.onSpeakWord(wordAt(pageIndex, offset).word);
-            })
-
-          Text(this.hideMeaning ? this.hiddenText() : wordAt(pageIndex, offset).meaning)
-            .layoutWeight(1)
-            .height(64)
-            .fontSize(17)
-            .fontWeight(FontWeight.Regular)
-            .fontColor('#3A362F')
-            .textAlign(TextAlign.Center)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .gesture(LongPressGesture().onAction(() => {
-              this.hideMeaning = !this.hideMeaning;
-            }))
-        }
-        .width('100%')
-      }, (offset: number) => `${pageIndex}_${offset}`)
+      ForEach(this.todayWords(), (word: WordItem) => {
+        this.WordRow(word, word.id === activeWordId)
+      }, (word: WordItem) => `${this.currentIndex}_${activeWordId}_${word.id}`)
     }
     .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
+  }
+
+  @Builder
+  WordRow(word: WordItem, active: boolean) {
+    Row() {
+      Text(this.hideEnglish ? this.hiddenText() : word.word)
+        .layoutWeight(1)
+        .height(64)
+        .fontSize(18)
+        .fontWeight(active ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor(active ? '#171717' : '#3A362F')
+        .textAlign(TextAlign.Center)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .onClick(() => {
+          this.onOpenWordDetail(word);
+        })
+        .gesture(LongPressGesture().onAction(() => {
+          this.hideEnglish = !this.hideEnglish;
+        }))
+
+      Text(word.phonetic)
+        .layoutWeight(1)
+        .height(64)
+        .fontSize(14)
+        .fontWeight(FontWeight.Regular)
+        .fontColor('#6E6A60')
+        .textAlign(TextAlign.Center)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .onClick(() => {
+          this.onSpeakWord(word.word);
+        })
+
+      Text(this.hideMeaning ? this.hiddenText() : word.meaning)
+        .layoutWeight(1)
+        .height(64)
+        .fontSize(17)
+        .fontWeight(active ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor(active ? '#171717' : '#3A362F')
+        .textAlign(TextAlign.Center)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .gesture(LongPressGesture().onAction(() => {
+          this.hideMeaning = !this.hideMeaning;
+        }))
+    }
+    .width('100%')
   }
 }

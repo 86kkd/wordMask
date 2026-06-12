@@ -1,5 +1,6 @@
 {
   "src": [
+    "pages/StudyPickerPage",
     "pages/Index",
     "pages/WordDetailPage",
     "pages/RandomMaskPage"
