@@ -13,6 +13,7 @@ import {
   WordItem
 } from '../models/StudyModels';
 import { PageRuntime } from '../services/PageRuntime';
+import { isCycleExpired } from '../services/GuardCycleTime';
 import { ScreenGuardController } from '../services/ScreenGuardController';
 import { SpeechService } from '../services/SpeechService';
 import { normalizeStudyPageIndex, wordIdsOnPage } from '../services/StudyPager';
@@ -229,7 +230,7 @@ struct Index {
       }
 
       const tokens = await ScreenGuardController.chooseApps(context, this.state.guardedAppTokens);
-      const cycleStartedAt = this.state.guardEnabled ? Date.now() : this.state.guardCycleStartedAt;
+      const cycleStartedAt = this.state.guardEnabled ? 0 : this.state.guardCycleStartedAt;
       if (this.guardEnabled && this.state.guardedAppTokens.length > 0) {
         await ScreenGuardController.stopGuardStrategyQuietly(this.state.guardedAppTokens, context);
       }
@@ -238,7 +239,7 @@ struct Index {
         guardCycleStartedAt: cycleStartedAt
       }));
       if (this.guardEnabled) {
-        this.guardStatus = await ScreenGuardController.restartUsagePeriodStrategy(tokens, this.state.entertainmentPeriodMinutes, cycleStartedAt, context);
+        this.guardStatus = await ScreenGuardController.startGuardStrategy(tokens, context);
         this.guardSyncKey = this.guardSyncKeyValue();
       } else {
         this.guardStatus = await ScreenGuardController.refreshStatus(tokens.length);
@@ -259,9 +260,9 @@ struct Index {
     this.guardBusy = true;
     try {
       const context = PageRuntime.context(this);
-      const cycleStartedAt = enabled ? Date.now() : this.state.guardCycleStartedAt;
+      const cycleStartedAt = enabled ? 0 : this.state.guardCycleStartedAt;
       if (enabled) {
-        this.guardStatus = await ScreenGuardController.restartUsagePeriodStrategy(this.state.guardedAppTokens, this.state.entertainmentPeriodMinutes, cycleStartedAt, context);
+        this.guardStatus = await ScreenGuardController.startGuardStrategy(this.state.guardedAppTokens, context);
         this.guardEnabled = this.state.guardedAppTokens.length > 0 && this.guardStatus.indexOf('失败') < 0 && this.guardStatus.indexOf('请先选择') < 0;
       } else {
         this.guardStatus = await ScreenGuardController.stopGuardStrategy(this.state.guardedAppTokens, context);
@@ -305,7 +306,9 @@ struct Index {
   private async changeEntertainmentPeriod(delta: number): Promise<void> {
     const nextValue = this.state.entertainmentPeriodMinutes + delta;
     const minutes = clampNumber(nextValue, 1, 180);
-    const cycleStartedAt = this.state.guardEnabled && this.state.guardedAppTokens.length > 0 ? Date.now() : this.state.guardCycleStartedAt;
+    const hasOpenCycle = this.state.guardCycleStartedAt > 0 &&
+      !isCycleExpired(this.state.entertainmentPeriodMinutes, this.state.guardCycleStartedAt);
+    const cycleStartedAt = this.state.guardEnabled && this.state.guardedAppTokens.length > 0 && hasOpenCycle ? Date.now() : 0;
     await this.saveState(patchStudyState(this.state, {
       entertainmentPeriodMinutes: minutes,
       guardCycleStartedAt: cycleStartedAt
@@ -313,7 +316,7 @@ struct Index {
     if (this.state.guardEnabled && this.state.guardedAppTokens.length > 0) {
       try {
         const context = PageRuntime.context(this);
-        this.guardStatus = await ScreenGuardController.restartUsagePeriodStrategy(this.state.guardedAppTokens, this.state.entertainmentPeriodMinutes, cycleStartedAt, context);
+        this.guardStatus = await ScreenGuardController.enforceUsagePeriodIfNeeded(this.state.guardEnabled, this.state.guardedAppTokens, this.state.entertainmentPeriodMinutes, cycleStartedAt, context) || this.guardStatus;
         this.guardSyncKey = this.guardSyncKeyValue();
       } catch (error) {
         this.guardStatus = `更新周期失败：${ScreenGuardController.errorText(error)}`;

@@ -44,7 +44,11 @@ export class GuardCycleScheduler {
     return {
       workId: GUARD_CYCLE_WORK_ID,
       bundleName: BUNDLE_NAME,
-      abilityName: WORK_ABILITY_NAME
+      abilityName: WORK_ABILITY_NAME,
+      isPersisted: true,
+      isRepeat: false,
+      networkType: workScheduler.NetworkType.NETWORK_TYPE_ANY,
+      earliestStartTime: 1000
     };
   }
 

@@ -4,6 +4,7 @@ import workScheduler from '@ohos.resourceschedule.workScheduler';
 import { StudyStore } from '../services/StudyStore';
 import { ScreenGuardController } from '../services/ScreenGuardController';
 import { ServiceLogger } from '../services/ServiceLogger';
+import { patchStudyState } from '../services/StudyStatePatcher';
 
 export default class GuardCycleWorker extends WorkSchedulerExtensionAbility {
   onWorkStart(workInfo: workScheduler.WorkInfo): void {
@@ -22,10 +23,10 @@ export default class GuardCycleWorker extends WorkSchedulerExtensionAbility {
       return;
     }
 
-    await ScreenGuardController.ensureUsagePeriodStrategy(
-      state.guardedAppTokens,
-      state.entertainmentPeriodMinutes,
-      state.guardCycleStartedAt
-    );
+    const status = await ScreenGuardController.lockNow(state.guardedAppTokens);
+    await store.save(patchStudyState(state, {
+      guardCycleStartedAt: 0
+    }));
+    ServiceLogger.info('WordMaskGuard', `guard cycle expired: ${status}`);
   }
 }

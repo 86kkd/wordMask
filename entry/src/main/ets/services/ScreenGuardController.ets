@@ -2,6 +2,7 @@ import common from '@ohos.app.ability.common';
 import { appPicker, guardService } from '@kit.ScreenTimeGuardKit';
 import { GUARD_STRATEGY_NAME } from '../models/StudyModels';
 import { GuardCycleScheduler } from './GuardCycleScheduler';
+import { isCycleExpired } from './GuardCycleTime';
 import { ServiceLogger } from './ServiceLogger';
 
 const LEGACY_GUARD_STRATEGY_NAME = 'wordmask_entertainment_block';
@@ -60,6 +61,10 @@ export class ScreenGuardController {
     }
     const validPeriodMinutes = ScreenGuardController.normalizedPeriodMinutes(periodMinutes);
 
+    if (cycleStartedAt <= 0 || isCycleExpired(validPeriodMinutes, cycleStartedAt)) {
+      return await ScreenGuardController.lockNow(validAppTokens, context);
+    }
+
     try {
       GuardCycleScheduler.cancel();
       const strategyKey = ScreenGuardController.usagePeriodKey(validAppTokens, validPeriodMinutes, cycleStartedAt);
@@ -68,7 +73,8 @@ export class ScreenGuardController {
         await ScreenGuardController.ensureGroupedUsageStrategy(validAppTokens, validPeriodMinutes);
         ScreenGuardController.ensuredUsagePeriodKey = strategyKey;
       }
-      return `娱乐额度进行中 · 累计 ${validPeriodMinutes} 分钟后锁定 · 已保护 ${validAppTokens.length} 个 App`;
+      const remainingText = GuardCycleScheduler.schedule(validPeriodMinutes, cycleStartedAt);
+      return `娱乐额度进行中 · 约 ${remainingText} 后锁定 · 已保护 ${validAppTokens.length} 个 App`;
     } catch (error) {
       return `开启周期失败：${ScreenGuardController.errorText(error)}`;
     }
@@ -88,7 +94,8 @@ export class ScreenGuardController {
       await ScreenGuardController.resetGroupedUsageStrategy(validAppTokens, validPeriodMinutes);
       const strategyKey = ScreenGuardController.usagePeriodKey(validAppTokens, validPeriodMinutes, cycleStartedAt);
       ScreenGuardController.ensuredUsagePeriodKey = strategyKey;
-      return `下一娱乐周期已开启 · ${validPeriodMinutes} 分钟累计额度 · 已保护 ${validAppTokens.length} 个 App`;
+      const remainingText = GuardCycleScheduler.schedule(validPeriodMinutes, cycleStartedAt);
+      return `下一娱乐周期已开启 · 约 ${remainingText} 后锁定 · 已保护 ${validAppTokens.length} 个 App`;
     } catch (error) {
       return `开启下一周期失败：${ScreenGuardController.errorText(error)}`;
     }
