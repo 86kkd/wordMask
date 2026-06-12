@@ -58,10 +58,7 @@ struct Index {
     const context = PageRuntime.context(this);
     try {
       const loadedState = await this.studyStore.load(context);
-      this.state = this.markPageSeen(loadedState, loadedState.currentIndex);
-      if (this.state.seenWordIds.length !== loadedState.seenWordIds.length) {
-        await this.studyStore.save(this.state);
-      }
+      this.state = loadedState;
       this.loaded = true;
       this.guardEnabled = this.state.guardEnabled;
       this.guardStatus = `系统防沉迷：${this.state.guardEnabled ? '已开启' : '未开启'} · 已选择 ${this.state.guardedAppTokens.length} 个 App`;
@@ -92,16 +89,6 @@ struct Index {
   private async saveState(nextState: StudyState): Promise<void> {
     this.state = nextState;
     await this.studyStore.save(nextState);
-  }
-
-  private markPageSeen(state: StudyState, pageIndex: number): StudyState {
-    const seenWordIds = uniqueAppendMany(state.seenWordIds, wordIdsOnPage(pageIndex));
-    if (seenWordIds.length === state.seenWordIds.length) {
-      return state;
-    }
-    return patchStudyState(state, {
-      seenWordIds: seenWordIds
-    });
   }
 
   private async loadSpeechVoices(forceRefresh: boolean = false): Promise<void> {

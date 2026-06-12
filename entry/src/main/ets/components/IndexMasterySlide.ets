@@ -26,26 +26,6 @@ export struct IndexMasterySlide {
     return words;
   }
 
-  private masteredCount(): number {
-    let count = 0;
-    for (let index = 0; index < this.state.knownIds.length; index++) {
-      if (this.state.seenWordIds.indexOf(this.state.knownIds[index]) >= 0) {
-        count++;
-      }
-    }
-    return count;
-  }
-
-  private strengtheningCount(): number {
-    let count = 0;
-    for (let index = 0; index < this.state.unknownIds.length; index++) {
-      if (this.state.seenWordIds.indexOf(this.state.unknownIds[index]) >= 0) {
-        count++;
-      }
-    }
-    return count;
-  }
-
   private currentIndex(count: number): number {
     if (count <= 0) {
       return 0;
@@ -90,20 +70,24 @@ export struct IndexMasterySlide {
     return word.id === this.currentWord().id;
   }
 
+  private hiddenText(): string {
+    return '••••';
+  }
+
   private englishText(word: WordItem): string {
-    return this.isCurrentWord(word) && this.maskEnglish ? 'word ?' : word.word;
+    return this.isCurrentWord(word) && this.maskEnglish ? this.hiddenText() : word.word;
   }
 
   private meaningText(word: WordItem): string {
-    return this.isCurrentWord(word) && !this.maskEnglish ? '词义 ?' : word.meaning;
-  }
-
-  private questionText(): string {
-    return this.maskEnglish ? '根据中文写英文' : '根据英文写中文';
+    return this.isCurrentWord(word) && !this.maskEnglish ? this.hiddenText() : word.meaning;
   }
 
   private answerPlaceholder(): string {
-    return this.maskEnglish ? '输入被遮住的英文' : '输入中文释义';
+    return this.maskEnglish ? '输入英文单词' : '输入中文释义';
+  }
+
+  private feedbackColor(): string {
+    return this.feedback.indexOf('未掌握') >= 0 || this.feedback.indexOf('巩固') >= 0 ? '#B15545' : '#6E6A60';
   }
 
   private submitAnswer(): void {
@@ -160,27 +144,6 @@ export struct IndexMasterySlide {
 
   build() {
     Column() {
-      Row() {
-        Text('掌握检测')
-          .fontSize(14)
-          .fontColor('#6E6A60')
-
-        Blank()
-
-        Text(`${this.masteredCount()}/${this.state.seenWordIds.length}`)
-          .fontSize(14)
-          .fontColor('#171717')
-      }
-      .width('100%')
-
-      Row({ space: 8 }) {
-        this.StatBlock('已看', `${this.state.seenWordIds.length}`)
-        this.StatBlock('掌握', `${this.masteredCount()}`)
-        this.StatBlock('巩固', `${this.strengtheningCount()}`)
-      }
-      .width('100%')
-      .margin({ top: 18 })
-
       if (this.seenWords().length === 0) {
         this.EmptyState()
       } else {
@@ -190,27 +153,6 @@ export struct IndexMasterySlide {
     .width('100%')
     .height('100%')
     .padding({ left: 24, right: 24, top: 42, bottom: 24 })
-  }
-
-  @Builder
-  StatBlock(label: string, value: string) {
-    Column({ space: 4 }) {
-      Text(value)
-        .fontSize(24)
-        .fontColor('#171717')
-        .fontWeight(FontWeight.Medium)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-      Text(label)
-        .fontSize(12)
-        .fontColor('#6E6A60')
-    }
-    .layoutWeight(1)
-    .height(78)
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(8)
   }
 
   @Builder
@@ -236,53 +178,14 @@ export struct IndexMasterySlide {
   @Builder
   QuizContent() {
     Column() {
-      Row() {
-        Text(this.questionText())
-          .fontSize(20)
-          .fontColor('#171717')
-          .fontWeight(FontWeight.Medium)
-
-        Blank()
-
-        Button('换题')
-          .width(68)
-          .height(34)
-          .fontSize(13)
-          .fontColor('#171717')
-          .backgroundColor('#ECE7DE')
-          .borderRadius(8)
-          .onClick(() => {
-            this.nextQuestion();
-          })
-      }
-      .width('100%')
-      .margin({ top: 24, bottom: 14 })
-
       Column() {
-        Row() {
-          Text('word')
-            .layoutWeight(1)
-            .fontSize(12)
-            .fontColor('#8A8378')
-            .textAlign(TextAlign.Center)
-
-          Text('词义')
-            .layoutWeight(1)
-            .fontSize(12)
-            .fontColor('#8A8378')
-            .textAlign(TextAlign.Center)
-        }
-        .height(30)
-        .width('100%')
-
         ForEach(this.rowWords(), (word: WordItem) => {
           this.WordRow(word)
         }, (word: WordItem) => `${word.id}_${this.currentWord().id}_${this.maskEnglish}`)
       }
       .width('100%')
-      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-      .backgroundColor('#FFFFFF')
-      .borderRadius(8)
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
 
       TextInput({ placeholder: this.answerPlaceholder(), text: this.answer })
         .height(50)
@@ -294,7 +197,7 @@ export struct IndexMasterySlide {
         .onChange((value: string) => {
           this.answer = value;
         })
-        .margin({ top: 16 })
+        .margin({ bottom: 12 })
 
       if (this.submitted) {
         Button('下一题')
@@ -307,7 +210,6 @@ export struct IndexMasterySlide {
           .onClick(() => {
             this.nextQuestion();
           })
-          .margin({ top: 12 })
       } else {
         Row({ space: 10 }) {
           Button('不会')
@@ -333,21 +235,18 @@ export struct IndexMasterySlide {
             })
         }
         .width('100%')
-        .margin({ top: 12 })
       }
 
       Text(this.feedback)
         .width('100%')
         .fontSize(14)
-        .fontColor(this.feedback.indexOf('未掌握') >= 0 || this.feedback.indexOf('巩固') >= 0 ? '#B15545' : '#6E6A60')
+        .fontColor(this.feedbackColor())
         .lineHeight(21)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .margin({ top: 14 })
-
-      Blank()
     }
-    .layoutWeight(1)
+    .height('100%')
     .width('100%')
   }
 
@@ -356,37 +255,42 @@ export struct IndexMasterySlide {
     Row() {
       Text(this.englishText(word))
         .layoutWeight(1)
-        .height(56)
+        .height(64)
         .fontSize(18)
-        .fontColor(this.isCurrentWord(word) && this.maskEnglish ? '#2E8B7D' : '#3A362F')
-        .fontWeight(this.isCurrentWord(word) ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor('#3A362F')
+        .fontWeight(FontWeight.Regular)
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .onClick(() => {
-          if (!this.isCurrentWord(word) || !this.maskEnglish) {
+          if (!this.maskEnglish || !this.isCurrentWord(word)) {
             this.onSpeakWord(word.word);
           }
         })
 
+      Text(word.phonetic)
+        .layoutWeight(1)
+        .height(64)
+        .fontSize(14)
+        .fontWeight(FontWeight.Regular)
+        .fontColor('#6E6A60')
+        .textAlign(TextAlign.Center)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .onClick(() => {
+          this.onSpeakWord(word.word);
+        })
+
       Text(this.meaningText(word))
         .layoutWeight(1)
-        .height(56)
+        .height(64)
         .fontSize(17)
-        .fontColor(this.isCurrentWord(word) && !this.maskEnglish ? '#2E8B7D' : '#3A362F')
-        .fontWeight(this.isCurrentWord(word) ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor('#3A362F')
+        .fontWeight(FontWeight.Regular)
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%')
-    .padding({ left: 4, right: 4 })
-    .backgroundColor(this.isCurrentWord(word) ? '#E7F3EF' : '#FFFFFF')
-    .border({
-      width: this.isCurrentWord(word) ? 1 : 0,
-      color: '#72D64B'
-    })
-    .borderRadius(8)
-    .margin({ bottom: 6 })
   }
 }
