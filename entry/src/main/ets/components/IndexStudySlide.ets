@@ -1,54 +1,31 @@
 import { WordItem } from '../models/StudyModels';
-import { studyRowIndexes, wordAt } from '../services/StudyPager';
+import { normalizeStudyPageIndex, studyPageCount, studyRowIndexes, wordAt } from '../services/StudyPager';
 
 @Component
 export struct IndexStudySlide {
-  @Watch('resetStudyWordIndex')
+  @Watch('onIndexChanged')
   @Prop currentIndex: number = 0;
   @State private hideEnglish: boolean = false;
   @State private hideMeaning: boolean = false;
-  @State private studyWordIndex: number = 0;
+  @State private studyWindowSlot: number = 1;
 
+  onChangeStudyPage: (nextIndex: number) => void = (_nextIndex: number): void => {};
   onOpenStudyPicker: () => void = (): void => {};
   onOpenWordDetail: (word: WordItem) => void = (_word: WordItem): void => {};
   onSpeakWord: (word: string) => void = (_word: string): void => {};
 
-  private resetStudyWordIndex(): void {
-    this.studyWordIndex = 0;
+  private onIndexChanged(): void {
+    setTimeout(() => {
+      this.studyWindowSlot = 1;
+    }, 0);
   }
 
   private hiddenText(): string {
     return '••••';
   }
 
-  private todayWords(): WordItem[] {
-    const rows = studyRowIndexes(this.currentIndex);
-    const words: WordItem[] = [];
-    for (let index = 0; index < rows.length; index++) {
-      words.push(wordAt(this.currentIndex, rows[index]));
-    }
-    return words;
-  }
-
-  private boundedStudyWordIndex(count: number): number {
-    if (count <= 0) {
-      return 0;
-    }
-    if (this.studyWordIndex < 0) {
-      return 0;
-    }
-    if (this.studyWordIndex >= count) {
-      return count - 1;
-    }
-    return this.studyWordIndex;
-  }
-
   private progressText(): string {
-    const count = this.todayWords().length;
-    if (count <= 0) {
-      return '0/0';
-    }
-    return `${this.boundedStudyWordIndex(count) + 1}/${count}`;
+    return `${normalizeStudyPageIndex(this.currentIndex) + 1}/${studyPageCount()}`;
   }
 
   build() {
@@ -80,17 +57,20 @@ export struct IndexStudySlide {
       .margin({ bottom: 10 })
 
       Swiper() {
-        ForEach(this.todayWords(), (word: WordItem) => {
-          this.WordList(word.id)
-        }, (word: WordItem) => `${this.currentIndex}_${word.id}`)
+        ForEach([-1, 0, 1], (offset: number) => {
+          this.WordPage(normalizeStudyPageIndex(this.currentIndex + offset))
+        }, (offset: number) => `${this.currentIndex}_${offset}`)
       }
-      .index(this.boundedStudyWordIndex(this.todayWords().length))
+      .index(this.studyWindowSlot)
       .indicator(false)
       .loop(false)
       .vertical(true)
       .duration(160)
       .onChange((index: number) => {
-        this.studyWordIndex = index;
+        const delta = index - 1;
+        if (delta !== 0) {
+          this.onChangeStudyPage(this.currentIndex + delta);
+        }
       })
       .width('100%')
       .layoutWeight(1)
@@ -101,11 +81,11 @@ export struct IndexStudySlide {
   }
 
   @Builder
-  WordList(activeWordId: number) {
+  WordPage(pageIndex: number) {
     Column() {
-      ForEach(this.todayWords(), (word: WordItem) => {
-        this.WordRow(word, word.id === activeWordId)
-      }, (word: WordItem) => `${this.currentIndex}_${activeWordId}_${word.id}`)
+      ForEach(studyRowIndexes(pageIndex), (offset: number) => {
+        this.WordRow(wordAt(pageIndex, offset))
+      }, (offset: number) => `${pageIndex}_${offset}`)
     }
     .width('100%')
     .height('100%')
@@ -113,14 +93,14 @@ export struct IndexStudySlide {
   }
 
   @Builder
-  WordRow(word: WordItem, active: boolean) {
+  WordRow(word: WordItem) {
     Row() {
       Text(this.hideEnglish ? this.hiddenText() : word.word)
         .layoutWeight(1)
         .height(64)
         .fontSize(18)
-        .fontWeight(active ? FontWeight.Medium : FontWeight.Regular)
-        .fontColor(active ? '#171717' : '#3A362F')
+        .fontWeight(FontWeight.Regular)
+        .fontColor('#3A362F')
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -148,8 +128,8 @@ export struct IndexStudySlide {
         .layoutWeight(1)
         .height(64)
         .fontSize(17)
-        .fontWeight(active ? FontWeight.Medium : FontWeight.Regular)
-        .fontColor(active ? '#171717' : '#3A362F')
+        .fontWeight(FontWeight.Regular)
+        .fontColor('#3A362F')
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })

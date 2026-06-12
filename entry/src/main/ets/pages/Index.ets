@@ -1,12 +1,15 @@
 import { IndexGuardSlide } from '../components/IndexGuardSlide';
 import { IndexMasterySlide } from '../components/IndexMasterySlide';
+import { IndexSpellingSlide } from '../components/IndexSpellingSlide';
 import { IndexStudySlide } from '../components/IndexStudySlide';
 import {
   EMPTY_STATE,
   EntertainmentTarget,
+  REQUIRED_CARDS,
   SpeechVoice,
   StudyState,
   uniqueAppend,
+  uniqueAppendMany,
   withoutNumber,
   WordItem
 } from '../models/StudyModels';
@@ -14,6 +17,7 @@ import { PageRuntime } from '../services/PageRuntime';
 import { isCycleExpired } from '../services/GuardCycleTime';
 import { ScreenGuardController } from '../services/ScreenGuardController';
 import { SpeechService } from '../services/SpeechService';
+import { normalizeStudyPageIndex, wordIdsOnPage } from '../services/StudyPager';
 import { StudyStore } from '../services/StudyStore';
 import { clampNumber, patchStudyState } from '../services/StudyStatePatcher';
 
@@ -150,6 +154,16 @@ struct Index {
 
   private isUsableSpeechVoice(voice: SpeechVoice): boolean {
     return !(voice.online === 1 && voice.status.length > 0 && voice.status !== 'INSTALLED');
+  }
+
+  private async changeStudyPage(nextIndex: number): Promise<void> {
+    const normalizedIndex = normalizeStudyPageIndex(nextIndex);
+    const changed = normalizedIndex !== normalizeStudyPageIndex(this.state.currentIndex);
+    await this.saveState(patchStudyState(this.state, {
+      currentIndex: normalizedIndex,
+      seenWordIds: uniqueAppendMany(this.state.seenWordIds, wordIdsOnPage(normalizedIndex)),
+      dailyCount: changed && this.state.dailyCount < REQUIRED_CARDS ? this.state.dailyCount + 1 : this.state.dailyCount
+    }));
   }
 
   private isTargetLocked(target: EntertainmentTarget): boolean {
@@ -346,8 +360,18 @@ struct Index {
   Content() {
     Column() {
       Swiper() {
+        IndexSpellingSlide({
+          currentIndex: this.state.currentIndex,
+          onSpeakWord: (word: string): void => {
+            this.speakWord(word);
+          }
+        })
+
         IndexStudySlide({
           currentIndex: this.state.currentIndex,
+          onChangeStudyPage: (nextIndex: number): void => {
+            this.changeStudyPage(nextIndex);
+          },
           onOpenStudyPicker: (): void => {
             this.openStudyPicker();
           },
@@ -360,7 +384,7 @@ struct Index {
         })
 
         IndexMasterySlide({
-          state: this.state,
+          currentIndex: this.state.currentIndex,
           onSubmitMasteryAnswer: (word: WordItem, mastered: boolean): void => {
             this.recordMasteryAnswer(word, mastered);
           },
@@ -412,7 +436,7 @@ struct Index {
       .duration(240)
       .onChange((index: number) => {
         this.activePage = index;
-        if (index === 2) {
+        if (index === 3) {
           this.loadSpeechVoices(false);
         }
       })
@@ -428,7 +452,7 @@ struct Index {
   @Builder
   PageDots() {
     Row({ space: 8 }) {
-      ForEach([0, 1, 2], (index: number) => {
+      ForEach([0, 1, 2, 3], (index: number) => {
         Text('')
           .width(this.activePage === index ? 18 : 7)
           .height(7)

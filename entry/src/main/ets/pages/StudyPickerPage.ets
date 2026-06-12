@@ -47,6 +47,14 @@ struct StudyPickerPage {
     return `${this.selectedPageIndex + 1}/${studyPageCount()}`;
   }
 
+  private selectedCountLabel(): string {
+    return `已选 ${studyRowIndexes(this.selectedPageIndex).length} 词`;
+  }
+
+  private startButtonLabel(): string {
+    return this.busy ? '保存中' : `开始学习 ${studyRowIndexes(this.selectedPageIndex).length} 个词`;
+  }
+
   private changeSelectedPage(delta: number): void {
     this.selectedPageIndex = normalizeStudyPageIndex(this.selectedPageIndex + delta);
   }
@@ -108,17 +116,24 @@ struct StudyPickerPage {
   Content() {
     Column() {
       Row() {
-        Text('今日')
+        Text('选词')
           .fontSize(14)
           .fontColor('#6E6A60')
 
         Blank()
 
-        Text(this.selectedPageLabel())
+        Text(`第 ${this.selectedPageLabel()} 组`)
           .fontSize(14)
           .fontColor('#171717')
       }
       .width('100%')
+
+      Text(this.selectedCountLabel())
+        .width('100%')
+        .fontSize(30)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#171717')
+        .margin({ top: 18, bottom: 10 })
 
       Column() {
         this.WordList(this.selectedPageIndex)
@@ -139,10 +154,10 @@ struct StudyPickerPage {
             this.changeSelectedPage(-1);
           })
 
-        Button('开始')
+        Button(this.startButtonLabel())
           .layoutWeight(2)
           .height(48)
-          .fontSize(15)
+          .fontSize(14)
           .fontColor('#FFFFFF')
           .backgroundColor(this.busy ? '#8A8378' : '#171717')
           .borderRadius(8)
@@ -194,12 +209,20 @@ struct StudyPickerPage {
   @Builder
   WordRow(word: WordItem) {
     Row() {
+      Text('✓')
+        .width(28)
+        .height(64)
+        .fontSize(18)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#171717')
+        .textAlign(TextAlign.Center)
+
       Text(word.word)
         .layoutWeight(1)
         .height(64)
         .fontSize(18)
-        .fontWeight(FontWeight.Regular)
-        .fontColor('#3A362F')
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#171717')
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
