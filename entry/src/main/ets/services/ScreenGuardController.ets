@@ -5,7 +5,8 @@ import { GuardCycleScheduler } from './GuardCycleScheduler';
 import { ServiceLogger } from './ServiceLogger';
 
 const LEGACY_GUARD_STRATEGY_NAME = 'wordmask_entertainment_block';
-const GUARD_REPEAT_EVERY_DAY: number[] = [1, 2, 3, 4, 5, 6, 7];
+const MIN_GUARD_PERIOD_MINUTES = 1;
+const MAX_GUARD_PERIOD_MINUTES = 180;
 
 export class ScreenGuardController {
   private static ensuredUsagePeriodKey: string = '';
@@ -53,37 +54,41 @@ export class ScreenGuardController {
   }
 
   static async ensureUsagePeriodStrategy(appTokens: string[], periodMinutes: number, cycleStartedAt: number, context?: common.UIAbilityContext): Promise<string> {
-    if (appTokens.length === 0) {
+    const validAppTokens = ScreenGuardController.normalizedAppTokens(appTokens);
+    if (validAppTokens.length === 0) {
       return '请先选择要限制的 App';
     }
+    const validPeriodMinutes = ScreenGuardController.normalizedPeriodMinutes(periodMinutes);
 
     try {
       GuardCycleScheduler.cancel();
-      const strategyKey = ScreenGuardController.usagePeriodKey(appTokens, periodMinutes, cycleStartedAt);
+      const strategyKey = ScreenGuardController.usagePeriodKey(validAppTokens, validPeriodMinutes, cycleStartedAt);
       if (ScreenGuardController.ensuredUsagePeriodKey !== strategyKey) {
-        await ScreenGuardController.releaseDirectRestriction(appTokens);
-        await ScreenGuardController.ensureGroupedUsageStrategy(appTokens, periodMinutes);
+        await ScreenGuardController.releaseDirectRestriction(validAppTokens);
+        await ScreenGuardController.ensureGroupedUsageStrategy(validAppTokens, validPeriodMinutes);
         ScreenGuardController.ensuredUsagePeriodKey = strategyKey;
       }
-      return `娱乐额度进行中 · 累计 ${periodMinutes} 分钟后锁定 · 已保护 ${appTokens.length} 个 App`;
+      return `娱乐额度进行中 · 累计 ${validPeriodMinutes} 分钟后锁定 · 已保护 ${validAppTokens.length} 个 App`;
     } catch (error) {
       return `开启周期失败：${ScreenGuardController.errorText(error)}`;
     }
   }
 
   static async restartUsagePeriodStrategy(appTokens: string[], periodMinutes: number, cycleStartedAt: number, context?: common.UIAbilityContext): Promise<string> {
-    if (appTokens.length === 0) {
+    const validAppTokens = ScreenGuardController.normalizedAppTokens(appTokens);
+    if (validAppTokens.length === 0) {
       return '请先选择要限制的 App';
     }
+    const validPeriodMinutes = ScreenGuardController.normalizedPeriodMinutes(periodMinutes);
 
     try {
       ScreenGuardController.clearUsagePeriodCache();
       GuardCycleScheduler.cancel();
-      await ScreenGuardController.releaseDirectRestriction(appTokens);
-      await ScreenGuardController.resetGroupedUsageStrategy(appTokens, periodMinutes);
-      const strategyKey = ScreenGuardController.usagePeriodKey(appTokens, periodMinutes, cycleStartedAt);
+      await ScreenGuardController.releaseDirectRestriction(validAppTokens);
+      await ScreenGuardController.resetGroupedUsageStrategy(validAppTokens, validPeriodMinutes);
+      const strategyKey = ScreenGuardController.usagePeriodKey(validAppTokens, validPeriodMinutes, cycleStartedAt);
       ScreenGuardController.ensuredUsagePeriodKey = strategyKey;
-      return `下一娱乐周期已开启 · ${periodMinutes} 分钟累计额度 · 已保护 ${appTokens.length} 个 App`;
+      return `下一娱乐周期已开启 · ${validPeriodMinutes} 分钟累计额度 · 已保护 ${validAppTokens.length} 个 App`;
     } catch (error) {
       return `开启下一周期失败：${ScreenGuardController.errorText(error)}`;
     }
@@ -133,7 +138,8 @@ export class ScreenGuardController {
   }
 
   static async lockNow(appTokens: string[], context?: common.UIAbilityContext): Promise<string> {
-    if (appTokens.length === 0) {
+    const validAppTokens = ScreenGuardController.normalizedAppTokens(appTokens);
+    if (validAppTokens.length === 0) {
       return '请先选择要限制的 App';
     }
 
@@ -146,9 +152,9 @@ export class ScreenGuardController {
         ServiceLogger.warn('WordMaskGuard', 'remove strategies before lock', error);
       }
       await guardService.setAppsRestriction({
-        appTokens: appTokens
+        appTokens: validAppTokens
       }, guardService.RestrictionType.BLOCKLIST_TYPE);
-      return `娱乐周期已结束 · 需要背词解锁 · 已保护 ${appTokens.length} 个 App`;
+      return `娱乐周期已结束 · 需要背词解锁 · 已保护 ${validAppTokens.length} 个 App`;
     } catch (error) {
       return `锁定失败：${ScreenGuardController.errorText(error)}`;
     }
@@ -229,18 +235,43 @@ export class ScreenGuardController {
   }
 
   private static groupedUsageStrategy(appTokens: string[], periodMinutes: number): guardService.GuardStrategy {
+    const validAppTokens = ScreenGuardController.normalizedAppTokens(appTokens);
+    const validPeriodMinutes = ScreenGuardController.normalizedPeriodMinutes(periodMinutes);
     return {
       name: GUARD_STRATEGY_NAME,
       timeStrategy: {
         type: guardService.TimeStrategyType.INCLUSIVE_DURATION_TYPE,
-        totalDuration: periodMinutes,
-        repeat: GUARD_REPEAT_EVERY_DAY
+        totalDuration: validPeriodMinutes
       },
       appInfo: {
-        appTokens: appTokens
+        appTokens: validAppTokens
       },
-      appRestrictionType: guardService.RestrictionType.BLOCKLIST_TYPE
+      appRestrictionType: guardService.RestrictionType.TRUSTLIST_TYPE
     };
+  }
+
+  private static normalizedAppTokens(appTokens: string[]): string[] {
+    const tokens: string[] = [];
+    for (let index = 0; index < appTokens.length; index++) {
+      const token = appTokens[index];
+      if (token.length > 0 && tokens.indexOf(token) < 0) {
+        tokens.push(token);
+      }
+    }
+    return tokens;
+  }
+
+  private static normalizedPeriodMinutes(periodMinutes: number): number {
+    if (periodMinutes !== periodMinutes) {
+      return MIN_GUARD_PERIOD_MINUTES;
+    }
+    if (periodMinutes < MIN_GUARD_PERIOD_MINUTES) {
+      return MIN_GUARD_PERIOD_MINUTES;
+    }
+    if (periodMinutes > MAX_GUARD_PERIOD_MINUTES) {
+      return MAX_GUARD_PERIOD_MINUTES;
+    }
+    return Math.floor(periodMinutes);
   }
 
   private static async startStrategyQuietly(strategyName: string): Promise<void> {
@@ -334,4 +365,5 @@ export class ScreenGuardController {
       }
     }
   }
+
 }
